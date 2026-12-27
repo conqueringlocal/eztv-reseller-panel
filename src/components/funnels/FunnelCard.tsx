@@ -1,3 +1,4 @@
+import { backendUrl } from '@/lib/backendConfig';
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,7 +34,7 @@ export const FunnelCard: React.FC<FunnelCardProps> = ({
     if (funnel.custom_domain) {
       return `https://${funnel.custom_domain}`;
     }
-    return `https://hddnqgggjjlildufirof.supabase.co/functions/v1/funnel-router/${funnel.subdomain}`;
+    return `${backendUrl}/functions/v1/funnel-router/${funnel.subdomain}`;
   };
 
   return (

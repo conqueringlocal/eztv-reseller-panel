@@ -1,3 +1,4 @@
+import { backendUrl } from '@/lib/backendConfig';
 import React, { useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,14 +47,14 @@ export default function ResellerFunnels() {
   const handlePreview = (funnel: Funnel) => {
     const url = funnel.custom_domain 
       ? `https://${funnel.custom_domain}`
-      : `https://hddnqgggjjlildufirof.supabase.co/functions/v1/funnel-router/${funnel.subdomain}`;
+      : `${backendUrl}/functions/v1/funnel-router/${funnel.subdomain}`;
     window.open(url, '_blank');
   };
 
   const handleCopyLink = (funnel: Funnel) => {
     const url = funnel.custom_domain 
       ? `https://${funnel.custom_domain}`
-      : `https://hddnqgggjjlildufirof.supabase.co/functions/v1/funnel-router/${funnel.subdomain}`;
+      : `${backendUrl}/functions/v1/funnel-router/${funnel.subdomain}`;
     
     navigator.clipboard.writeText(url);
     toast({

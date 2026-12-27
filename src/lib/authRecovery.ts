@@ -1,5 +1,4 @@
-// Supabase's default storage key for this dashboard's production project.
-export const dashboardAuthStorageKey = 'sb-hddnqgggjjlildufirof-auth-token';
+export { dashboardAuthStorageKey } from './backendConfig';
 
 export function clearSavedAuthSession(storage: Storage, key: string) {
   // Preserve checkout drafts and, in support tabs, the administrator's login.
