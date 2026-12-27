@@ -17,7 +17,7 @@ import urllib.request
 import uuid
 
 ROOT=Path('/opt/eztv-support-pilot')
-ENDPOINT='https://hddnqgggjjlildufirof.supabase.co/functions/v1/reseller-helpdesk'
+ENDPOINT=os.environ.get('EZTV_SUPPORT_BACKEND_URL', 'https://supabase.eztvclub.com/functions/v1/reseller-helpdesk')
 
 def literal(value):
     return 'NULL' if value is None else "'"+str(value).replace("'","''")+"'"
