@@ -37,6 +37,9 @@ const ResellerFunnels = lazy(() => import('./pages/reseller/ResellerFunnels'));
 const SupportReseller = lazy(() => import('./pages/SupportReseller'));
 import { SupportBoundary } from './components/support/SupportBoundary';
 import { PageLoadBoundary } from './components/layout/PageLoadBoundary';
+import { AnnouncementPopup } from './components/announcements/AnnouncementPopup';
+const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements'));
+const ResellerUpdates = lazy(() => import('./pages/reseller/ResellerUpdates'));
 
 const Helpdesk = lazy(() => import('./pages/Helpdesk'));
 const HelpCenter = lazy(() => import('./pages/HelpCenter'));
@@ -60,7 +63,10 @@ function App() {
             <Router>
               <div className="min-h-screen bg-gray-50">
                 <SupportBoundary>
+                <AnnouncementPopup />
                 <PageLoadBoundary><Routes>
+                  <Route path="/admin/announcements" element={<ProtectedRoute allowedRoles={['admin']}><Suspense fallback={<p className="p-6" role="status">Loading announcements…</p>}><AdminAnnouncements /></Suspense></ProtectedRoute>} />
+                  <Route path="/reseller/updates" element={<ProtectedRoute allowedRoles={['reseller']}><Suspense fallback={<p className="p-6" role="status">Loading updates…</p>}><ResellerUpdates /></Suspense></ProtectedRoute>} />
                   <Route path="/reseller/support" element={<ProtectedRoute allowedRoles={["reseller"]}><Suspense fallback={helpLoading}><Helpdesk /></Suspense></ProtectedRoute>} />
                   <Route path="/reseller/help" element={<ProtectedRoute allowedRoles={["reseller"]}><Suspense fallback={helpLoading}><HelpCenter /></Suspense></ProtectedRoute>} />
                   <Route path="/admin/help" element={<ProtectedRoute allowedRoles={["admin"]}><Suspense fallback={helpLoading}><HelpCenter /></Suspense></ProtectedRoute>} />

@@ -22,7 +22,8 @@ import {
   Zap,
   Tv,
   LifeBuoy,
-  BookOpen
+  BookOpen,
+  Megaphone
 } from 'lucide-react';
 
 export function AppSidebar() {
@@ -72,6 +73,7 @@ export function AppSidebar() {
           path: '/admin/logs',
           icon: <FileText className="w-5 h-5" />,
         },
+        { title: 'Announcements', path: '/admin/announcements', icon: <Megaphone className="w-5 h-5" /> },
         { title: 'Sports Updates', path: '/admin/sports', icon: <Tv className="w-5 h-5" /> },
         { title: 'Help Center', path: '/admin/help', icon: <BookOpen className="w-5 h-5" /> },
         {
@@ -134,6 +136,7 @@ export function AppSidebar() {
 
       resellerItems.push({title: 'Support', path: '/reseller/support', icon: <LifeBuoy className="w-5 h-5" />});
       resellerItems.push({title: 'Help Center', path: '/reseller/help', icon: <BookOpen className="w-5 h-5" />});
+      resellerItems.push({title: 'Updates', path: '/reseller/updates', icon: <Megaphone className="w-5 h-5" />});
       resellerItems.push({
         title: 'Settings',
         path: '/reseller/settings',
