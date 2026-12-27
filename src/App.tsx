@@ -15,27 +15,28 @@ import Login from "./pages/Login";
 import TokenAuth from "./pages/TokenAuth";
 import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
-import PublicSportsUpdate from "./pages/PublicSportsUpdate";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminResellers from "./pages/admin/AdminResellers";
-import AdminResellerDetail from "./pages/admin/AdminResellerDetail";
-import AdminCustomers from "./pages/admin/AdminCustomers";
-import AdminFinance from "./pages/admin/AdminFinance";
-import AdminCredits from "./pages/admin/AdminCredits";
-import AdminLogs from "./pages/admin/AdminLogs";
-import AdminSports from "./pages/admin/AdminSports";
-import AdminSettings from "./pages/admin/AdminSettings";
-import ResellerDashboard from "./pages/reseller/ResellerDashboard";
-import ResellerCustomers from "./pages/reseller/ResellerCustomers";
-import ResellerSportsUpdates from "./pages/reseller/ResellerSportsUpdates";
-import ResellerCredits from "./pages/reseller/ResellerCredits";
-import ResellerSubResellers from "./pages/reseller/ResellerSubResellers";
-import ResellerCreditManagement from "./pages/reseller/ResellerCreditManagement";
-import ResellerSettings from "./pages/reseller/ResellerSettings";
-import ResellerFunnels from "./pages/reseller/ResellerFunnels";
+const PublicSportsUpdate = lazy(() => import('./pages/PublicSportsUpdate'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminResellers = lazy(() => import('./pages/admin/AdminResellers'));
+const AdminResellerDetail = lazy(() => import('./pages/admin/AdminResellerDetail'));
+const AdminCustomers = lazy(() => import('./pages/admin/AdminCustomers'));
+const AdminFinance = lazy(() => import('./pages/admin/AdminFinance'));
+const AdminCredits = lazy(() => import('./pages/admin/AdminCredits'));
+const AdminLogs = lazy(() => import('./pages/admin/AdminLogs'));
+const AdminSports = lazy(() => import('./pages/admin/AdminSports'));
+const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
+const ResellerDashboard = lazy(() => import('./pages/reseller/ResellerDashboard'));
+const ResellerCustomers = lazy(() => import('./pages/reseller/ResellerCustomers'));
+const ResellerSportsUpdates = lazy(() => import('./pages/reseller/ResellerSportsUpdates'));
+const ResellerCredits = lazy(() => import('./pages/reseller/ResellerCredits'));
+const ResellerSubResellers = lazy(() => import('./pages/reseller/ResellerSubResellers'));
+const ResellerCreditManagement = lazy(() => import('./pages/reseller/ResellerCreditManagement'));
+const ResellerSettings = lazy(() => import('./pages/reseller/ResellerSettings'));
+const ResellerFunnels = lazy(() => import('./pages/reseller/ResellerFunnels'));
 
-import SupportReseller from './pages/SupportReseller';
+const SupportReseller = lazy(() => import('./pages/SupportReseller'));
 import { SupportBoundary } from './components/support/SupportBoundary';
+import { PageLoadBoundary } from './components/layout/PageLoadBoundary';
 
 const Helpdesk = lazy(() => import('./pages/Helpdesk'));
 const HelpCenter = lazy(() => import('./pages/HelpCenter'));
@@ -44,7 +45,9 @@ const AdminSalesProgram = lazy(() => import('./pages/admin/AdminSalesProgram'));
 const PublicSalesInquiry = lazy(() => import('./pages/PublicSalesInquiry'));
 const salesLoading = <p className="p-6" role="status">Loading sales tools…</p>;
 const helpLoading = <p className="p-6" role="status">Loading help…</p>;
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({ defaultOptions: { queries: {
+  staleTime: 30_000, retry: 1, retryDelay: 1_000, refetchOnWindowFocus: false,
+} } });
 
 function App() {
   return (
@@ -57,7 +60,7 @@ function App() {
             <Router>
               <div className="min-h-screen bg-gray-50">
                 <SupportBoundary>
-                <Routes>
+                <PageLoadBoundary><Routes>
                   <Route path="/reseller/support" element={<ProtectedRoute allowedRoles={["reseller"]}><Suspense fallback={helpLoading}><Helpdesk /></Suspense></ProtectedRoute>} />
                   <Route path="/reseller/help" element={<ProtectedRoute allowedRoles={["reseller"]}><Suspense fallback={helpLoading}><HelpCenter /></Suspense></ProtectedRoute>} />
                   <Route path="/admin/help" element={<ProtectedRoute allowedRoles={["admin"]}><Suspense fallback={helpLoading}><HelpCenter /></Suspense></ProtectedRoute>} />
@@ -184,7 +187,7 @@ function App() {
                   
                   {/* Catch-all for 404 */}
                   <Route path="*" element={<NotFound />} />
-                </Routes>
+                </Routes></PageLoadBoundary>
                 </SupportBoundary>
               </div>
             </Router>

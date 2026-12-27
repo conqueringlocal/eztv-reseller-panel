@@ -1,67 +1,28 @@
 
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Customer } from '../types';
 import { convertDbCustomerToCustomer } from '../utils/customerUtils';
 import { customerCreationFailure } from '@/utils/customerCreationFeedback';
+import { useDashboardCollection } from './useDashboardCollection';
+import type { User } from '@/contexts/auth/types';
 
-export const useCustomers = (user: any, authLoading: boolean) => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-
-  const fetchCustomers = useCallback(async () => {
-    try {
-      if (!user || authLoading) {
-        console.log('⚠️ User not available or auth loading, skipping fetchCustomers');
-        return;
-      }
-      
-      console.log('📊 Fetching customers for user:', user.id, 'role:', user.role);
-      
+export const useCustomers = (user: User | null, authLoading: boolean) => {
+  const userId = user?.id;
+  const role = user?.role;
+  const loadCustomers = useCallback(async (signal: AbortSignal) => {
       let query = supabase
         .from('customers')
         .select('*')
         .order('created_at', { ascending: false });
-
-      // Only filter by reseller_id if user is not an admin
-      if (user.role !== 'admin') {
-        console.log(`🔍 Fetching customers for reseller ID: ${user.id}`);
-        query = query.eq('reseller_id', user.id);
-      } else {
-        console.log('👑 Fetching all customers for admin user');
-      }
-
-      const { data, error } = await query;
-
-      if (error) {
-        console.error('❌ Error fetching customers:', error);
-        
-        // Handle specific auth-related errors - don't clear data on auth errors
-        if (error.message.includes('JWT') || error.message.includes('token') || error.code === 'PGRST301') {
-          console.error('🚨 Authentication error while fetching customers - keeping existing data');
-          toast.error('Authentication error. Please refresh the page.');
-          return; // Don't update customers state on auth errors
-        }
-        
-        toast.error('Failed to load customer data');
-        setCustomers([]);
-      } else {
-        const customerCount = data.length;
-        console.log(`✅ Successfully fetched ${customerCount} customers`);
-        const convertedCustomers = data.map(convertDbCustomerToCustomer);
-        setCustomers(convertedCustomers);
-        
-        // Debug logging for consolidation status
-        if (process.env.NODE_ENV === 'development') {
-          const { logCustomerConsolidationStatus } = await import('@/utils/customerConsolidation/debugUtils');
-          logCustomerConsolidationStatus(convertedCustomers, user?.id || 'unknown');
-        }
-      }
-    } catch (error) {
-      console.error('💥 Unexpected error fetching customers:', error);
-      toast.error('An unexpected error occurred while loading customers');
-    }
-  }, [user, authLoading]);
+      if (role !== 'admin') query = query.eq('reseller_id', userId);
+      const { data, error } = await query.abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []).map(convertDbCustomerToCustomer);
+  }, [userId, role]);
+  const collection = useDashboardCollection<Customer>('customers', userId, role, !!userId && !authLoading, loadCustomers);
+  const { data: customers, setData: setCustomers, refetch: fetchCustomers } = collection;
 
   const addCustomer = async (customerData: Omit<Customer, 'id' | 'createdAt'>) => {
     
@@ -105,6 +66,8 @@ export const useCustomers = (user: any, authLoading: boolean) => {
             status: customerData.status,
             isDeactivated: customerData.isDeactivated,
             sendSetupEmail: customerData.sendSetupEmail === true,
+            managedPlaylist: customerData.managedPlaylist || undefined,
+            managedLocalArea: customerData.managedLocalArea || undefined,
           }
         }
       });
@@ -128,6 +91,18 @@ export const useCustomers = (user: any, authLoading: boolean) => {
         toast.info('This customer was already created. No additional account or credit charge was made.');
         await fetchCustomers();
         return true;
+      }
+      if (customerData.managedPlaylist && data.customerId) {
+        // Provider purchase has already completed. Managed setup failures must
+        // never turn into a retry of the paid account-creation operation.
+        let ready = true;
+        for (let connection = 1; connection <= (data.customerCount || 1); connection++) {
+          try {
+            const setup = await supabase.functions.invoke('ump-credentials', {body:{action:'read',customer_id:data.customerId,connection_number:connection}});
+            if (setup.error || !setup.data?.username || setup.data?.error) ready = false;
+          } catch { ready = false; }
+        }
+        if (!ready) toast.info('The account was created. Open View Credentials to finish playlist setup. Do not create the customer again.', {duration:15000});
       }
       const totalCreated = data.customerCount || data.customers?.length || 1;
       
@@ -253,6 +228,8 @@ export const useCustomers = (user: any, authLoading: boolean) => {
     customers,
     setCustomers,
     fetchCustomers,
+    isLoading: collection.isLoading,
+    error: collection.error,
     addCustomer,
     cancelCustomer,
     deactivateCustomer,

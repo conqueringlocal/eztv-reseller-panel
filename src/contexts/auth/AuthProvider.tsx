@@ -1,7 +1,7 @@
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { AuthContextType, User } from './types';
+import { AuthContextType } from './types';
 import { useUserProfile } from './hooks/useUserProfile';
 import { useAuthOperations } from './hooks/useAuthOperations';
 
@@ -24,16 +24,21 @@ export const useUser = () => {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
   const { user, setUser, fetchUserProfile } = useUserProfile();
+  const hasUser = useRef(false);
+  hasUser.current = !!user;
   const { signup, login, logout: logoutOperation } = useAuthOperations();
 
   // Stable callback for fetching user profile
   const stableFetchUserProfile = useCallback(async (userId: string) => {
     try {
       await fetchUserProfile(userId);
+      setAuthError(null);
     } catch (error) {
-      console.error("❌ Error fetching user profile:");
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (!hasUser.current) setAuthError('Your account information couldn’t load. Please reload to try again.');
     }
   }, [fetchUserProfile]);
 
@@ -52,7 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Initialize auth system
   useEffect(() => {
     let mounted = true;
-    let authSubscription: any = null;
+    let authSubscription: ReturnType<typeof supabase.auth.onAuthStateChange> | null = null;
 
     const initializeAuth = async () => {
       try {
@@ -75,6 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } else {
             console.log("👋 No user session, clearing user state");
             setUser(null);
+            setAuthError(null);
           }
           
           // Set loading to false after handling auth state change
@@ -117,7 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authSubscription.data.subscription.unsubscribe();
       }
     };
-  }, [stableFetchUserProfile]);
+  }, [stableFetchUserProfile, setUser]);
 
   const logout = async () => {
     try {
@@ -138,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider value={{ 
       user, 
       isLoading, 
+      authError,
       login, 
       logout, 
       signup,

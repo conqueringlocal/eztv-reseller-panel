@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { LoginBrandHeader } from '@/components/auth/LoginBrandHeader';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { PasswordResetDialog } from '@/components/auth/PasswordResetDialog';
+import { AuthLoadingScreen } from '@/components/auth/AuthLoadingScreen';
 
 type LoginFormData = {
   email: string;
@@ -13,7 +14,7 @@ type LoginFormData = {
 };
 
 export default function Login() {
-  const { login, isAuthenticated, user, isLoading } = useAuth();
+  const { login, isAuthenticated, user, isLoading, authError } = useAuth();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -45,21 +46,13 @@ export default function Login() {
   };
 
   // Show loading while checking auth state
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-eztv-600"></div>
-      </div>
-    );
+  if (isLoading || isSubmitting || authError) {
+    return <AuthLoadingScreen error={authError} />;
   }
 
   // Don't render login form if already authenticated (prevents flash)
   if (isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-eztv-600"></div>
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
   
   return (

@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test:metadata": "node --test tests/account-metadata.test.mjs tests/date-expiry.test.mjs",
+    "test:ump": "python3 -m unittest discover -s tests -p 'test_ump_*.py' && node --test tests/ump-credentials.test.mjs",
+    "test:ump:browser": "node tests/ump-credentials-browser.mjs && node tests/ump-playlist-creation-browser.mjs && node tests/ump-trial-creation-browser.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:dev": "vite build --mode development",

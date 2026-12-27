@@ -1,3 +1,5 @@
+import {CustomerPlaylistChoices,CURATED_PLAYLIST,validLocalSelection} from './CustomerPlaylistChoices';
+import {useManagedPlaylists} from '@/hooks/useManagedPlaylists';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,9 +24,8 @@ import {
 } from '@/components/ui/select';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIptvPackages } from '@/hooks/useIptvPackages';
 import { toast } from 'sonner';
-import { RefreshCw, Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { checkForExistingCustomer } from '@/utils/customerConsolidation/duplicateDetection';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -38,12 +39,13 @@ const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   sendSetupEmail: z.boolean().default(true),
+  managedLocalArea: z.string().default(''),
+  managedPlaylist: z.string().default('cb5b89f5-00b2-420b-a0b7-b46ec8c4ef59'),
   accountType: z.enum(['m3u', 'mag'], { 
     errorMap: () => ({ message: 'Please select an account type.' })
   }),
   macAddress: z.string().optional(),
   deviceType: z.string().min(1, { message: 'Please select a device type.' }),
-  packageId: z.string().min(1, { message: 'Please select a package.' }),
   planDuration: z.enum(['1', '3', '6', '12'], { 
     errorMap: () => ({ message: 'Please select a valid plan duration.' })
   }),
@@ -72,9 +74,9 @@ interface AddCustomerFormProps {
 export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
   const { user } = useAuth();
   const { addCustomer, customers } = useApp();
-  const { packages, isLoading: packagesLoading, error: packagesError, source, debugInfo, refetch } = useIptvPackages(undefined, false);
   
   const [emailAvailable, setEmailAvailable] = React.useState(false);
+  const {playlists,playlistsError,refreshingPlaylists,refreshPlaylists}=useManagedPlaylists();
   React.useEffect(() => {
     let current = true;
     supabase.functions.invoke('customer-setup-email', { body: { action: 'config' } })
@@ -90,10 +92,11 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
       name: '',
       email: '',
       sendSetupEmail: true,
+      managedLocalArea: '',
+      managedPlaylist: 'cb5b89f5-00b2-420b-a0b7-b46ec8c4ef59',
       accountType: 'm3u',
       macAddress: '',
       deviceType: 'Smart TV',
-      packageId: '',
       planDuration: '1',
       connections: 1,
     },
@@ -101,6 +104,8 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
 
   // Watch account type to show/hide MAC address field
   const watchAccountType = form.watch('accountType');
+  const selectedPlaylist = form.watch('managedPlaylist');
+  const usesManagedPlaylist = watchAccountType === 'm3u' && !!selectedPlaylist && (user?.provider || 'trex') === 'trex';
   
   // Calculate total credits needed using the new calculation
   const watchPlanDuration = form.watch('planDuration');
@@ -158,6 +163,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
 
   // Handle form submission
   const onSubmit = async (data: FormData) => {
+    if(!validLocalSelection(data.managedPlaylist,data.managedLocalArea,playlists)){toast.error('Choose a local area for the curated lineup.');return;}
     if (customerCreationPaused) {
       toast.error('Customer creation is temporarily paused. Please contact support about an existing attempt.');
       return;
@@ -192,10 +198,12 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
         name: data.name,
         email: data.email,
         sendSetupEmail: emailAvailable && data.accountType === 'm3u' && data.sendSetupEmail,
+        managedPlaylist: usesManagedPlaylist ? data.managedPlaylist : undefined,
+        managedLocalArea: data.managedPlaylist===CURATED_PLAYLIST ? data.managedLocalArea : undefined,
         username: username, // Fixed: Added missing username
         macAddress: data.macAddress || '',
         deviceType: data.deviceType,
-        packageId: data.packageId,
+        packageId: 'default', // The server enforces the no-adult package.
         planDuration: parseInt(data.planDuration),
         maxConnections: data.connections,
         currentConnections: 0,
@@ -221,11 +229,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
   };
   
   // Test connection handler
-  const handleTestConnection = async () => {
-    console.log('🧪 Manual connection test triggered');
-    toast.info('🔄 Testing streaming service connection...');
-    await refetch();
-  };
+
   
   if (customerCreationPaused) {
     return (
@@ -310,7 +314,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
                   </FormControl>
                   <SelectContent>
                     <SelectItem value="m3u">M3U (Multi-Connection Support)</SelectItem>
-                    <SelectItem value="mag">MAG (Single Connection Only)</SelectItem>
+                    {user?.provider !== 'trex' && <SelectItem value="mag">MAG (Single Connection Only)</SelectItem>}
                   </SelectContent>
                 </Select>
                 <FormDescription className="text-xs">
@@ -323,6 +327,8 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
               </FormItem>
             )}
           />
+
+          {watchAccountType === 'm3u' && (user?.provider || 'trex') === 'trex' && <CustomerPlaylistChoices playlists={playlists} value={form.watch('managedPlaylist')} localArea={form.watch('managedLocalArea')} onChange={value=>{form.setValue('managedPlaylist',value,{shouldValidate:true});form.setValue('managedLocalArea','',{shouldValidate:true});}} onLocalChange={value=>form.setValue('managedLocalArea',value,{shouldValidate:true})} refreshing={refreshingPlaylists} stale={playlistsError} onRefresh={()=>refreshPlaylists()}/>}
 
           {watchAccountType === 'mag' && (
             <FormField
@@ -385,84 +391,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
             )}
           />
 
-          <FormField
-            control={form.control}
-            name="packageId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="flex items-center justify-between">
-                  <span>Streaming Package</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleTestConnection}
-                    disabled={packagesLoading}
-                    className="h-8 px-3"
-                  >
-                    <RefreshCw className={`h-3 w-3 mr-1 ${packagesLoading ? 'animate-spin' : ''}`} />
-                    Test Connection
-                  </Button>
-                </FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder={packagesLoading ? "Testing connection..." : "Select a package"} />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {packages.map((pkg) => (
-                      <SelectItem key={pkg.id} value={pkg.id}>
-                        <div>
-                          <div className="font-medium">{pkg.name}</div>
-                          {pkg.description && (
-                            <div className="text-sm text-gray-500">{pkg.description}</div>
-                          )}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                
-                {/* Enhanced status indicators */}
-                {packagesError && (
-                  <FormDescription className="text-red-500 space-y-1 text-xs">
-                    <div className="font-medium">❌ Connection Failed</div>
-                    <div>{packagesError}</div>
-                  </FormDescription>
-                )}
-                
-                {source === 'default' && (
-                  <FormDescription className="text-amber-600 space-y-2 text-xs">
-                    <div className="font-medium">⚠️ Using Fallback Packages</div>
-                    <div>Streaming service API connection failed - using default options for testing</div>
-                    {debugInfo && (
-                      <div className="text-xs space-y-1 p-2 bg-amber-50 rounded border">
-                        <div><strong>Debug Info:</strong></div>
-                        <div>• Auth format: {debugInfo.auth_format}</div>
-                        <div>• Actions tried: {debugInfo.total_actions_tried}</div>
-                        {debugInfo.last_error && (
-                          <div>• Last error: {debugInfo.last_error}</div>
-                        )}
-                      </div>
-                    )}
-                  </FormDescription>
-                )}
-                
-                {source === 'api' && packages.length > 0 && (
-                  <FormDescription className="text-green-600 text-xs">
-                    <div className="flex items-center space-x-1">
-                      <span>✅</span>
-                      <span>Connected to streaming service ({packages.length} packages loaded)</span>
-                    </div>
-                  </FormDescription>
-                )}
-                
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField
               control={form.control}
@@ -470,7 +399,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Plan Duration</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select duration" />
@@ -510,7 +439,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
                       </SelectContent>
                     </Select>
                     <FormDescription className="text-xs">
-                      Multiple connections allow simultaneous streaming on different devices
+                      Each connection gets its own login and uses the selected playlist and local stations.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -519,25 +448,12 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
             )}
           </div>
           
-          <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
-            <p className="text-sm text-blue-800 mb-2">
-              <strong>Account Type:</strong> {watchAccountType.toUpperCase()} 
-              {watchAccountType === 'm3u' ? ` with ${watchConnections} connection${watchConnections > 1 ? 's' : ''}` : ' (Single connection)'}
-            </p>
-            <p className="text-sm text-amber-600 font-medium">
-              This will consume {totalCreditsNeeded} credit{totalCreditsNeeded !== 1 ? 's' : ''} 
-              {watchAccountType === 'm3u' && watchConnections > 1 && (
-                <span> ({parseInt(watchPlanDuration)} month{parseInt(watchPlanDuration) !== 1 ? 's' : ''} × {watchConnections} connection{watchConnections !== 1 ? 's' : ''})</span>
-              )}
-            </p>
-          </div>
-          
           <FormField control={form.control} name="sendSetupEmail" render={({ field }) => (
             <FormItem className="flex items-start justify-between gap-4 rounded-lg border p-4">
               <div className="space-y-1">
                 <FormLabel>Email setup details to customer</FormLabel>
                 <FormDescription>
-                  {emailAvailable ? 'Send usernames, passwords and setup instructions from EZTV after all connections are created.' : 'Automatic email is currently unavailable. Share the credentials manually or send them later.'}{' '}
+                  {emailAvailable ? 'Send the EZTV server address, usernames, passwords, playlist links and setup instructions after all connections are ready.' : 'Automatic email is currently unavailable. Share the credentials manually or send them later.'}{' '}
                   Turn this off to share the details yourself. You can send an email later from the customer’s credentials.
                 </FormDescription>
               </div>
@@ -548,7 +464,7 @@ export function AddCustomerForm({ onSuccess }: AddCustomerFormProps) {
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={isSubmitting || !form.formState.isValid}
+              disabled={isSubmitting || !form.formState.isValid || !validLocalSelection(selectedPlaylist,form.watch('managedLocalArea'),playlists) || (usesManagedPlaylist && !playlists.some(p => p.id === selectedPlaylist))}
             >
               {isSubmitting ? (
                 <>

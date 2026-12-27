@@ -23,7 +23,7 @@ import {
   getFieldValue,
   processCustomersForDisplay
 } from '@/utils/customerConsolidation';
-import { formatDateSafely, getDaysUntilExpirationSafely } from '@/lib/utils';
+import { formatDateSafely, formatExpiration, getDaysUntilExpirationSafely } from '@/lib/utils';
 import { useAllIptvPackages } from '@/hooks/useAllIptvPackages';
 import {
   Dialog,
@@ -294,7 +294,8 @@ export function CustomerTable({
                   <div>
                     <p className="text-sm font-medium text-gray-500">Expiration Date</p>
                     <div className="flex items-center space-x-2">
-                      <p className="text-sm">{formatDateSafely(expirationDate)}</p>
+                      <p className="text-sm">{formatExpiration(expirationDate)}</p>
+                      <p className="text-xs text-muted-foreground">{customer.expirySyncError && customer.expirySyncError !== 'awaiting_verification' ? 'Trex unavailable · last saved date shown' : customer.expiryCheckedAt ? 'Trex verified · refreshes automatically' : 'Awaiting automatic Trex verification'}</p>
                       {daysUntilExpiration !== null && daysUntilExpiration <= 7 && daysUntilExpiration > 0 && (
                         <Badge variant="destructive" className="text-xs">
                           {daysUntilExpiration} days left

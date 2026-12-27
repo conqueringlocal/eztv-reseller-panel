@@ -1,5 +1,5 @@
 
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { Session } from '@supabase/supabase-js';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,94 +24,66 @@ export const useApp = () => useAppContext();
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading: authLoading } = useAuth();
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [dataInitialized, setDataInitialized] = useState(false);
 
   // Custom hooks for different data types
+  const customerState = useCustomers(user, authLoading);
   const {
     customers,
-    setCustomers,
     fetchCustomers,
     addCustomer,
     cancelCustomer,
     deactivateCustomer,
     reactivateCustomer,
     updateCustomer,
-  } = useCustomers(user, authLoading);
+  } = customerState;
 
+  const resellerState = useResellers(user, authLoading);
   const {
     resellers,
     setResellers,
     fetchResellers,
     getReseller,
-  } = useResellers(user, authLoading);
+  } = resellerState;
 
+  const creditState = useCreditLogs(user, authLoading);
   const {
     creditLogs,
-    setCreditLogs,
     fetchCreditLogs,
-  } = useCreditLogs(user, authLoading);
+  } = creditState;
+  const isLoading = customerState.isLoading || resellerState.isLoading || creditState.isLoading;
+  const dataErrors = [customerState.error, resellerState.error, creditState.error].filter(Boolean) as string[];
 
   // Update session when auth changes
   useEffect(() => {
+    let current = true;
     const getSession = async () => {
       try {
         const { data: { session }, error } = await supabase.auth.getSession();
         
         if (error) {
           console.error('❌ Error getting session in AppContext:', error);
-          setSession(null);
+          if (current) setSession(null);
           return;
         }
         
-        setSession(session);
+        if (current) setSession(session);
       } catch (error) {
         console.error('💥 Critical error getting session:', error);
-        setSession(null);
+        if (current) setSession(null);
       }
     };
     
-    if (user) {
+    if (user?.id) {
       getSession();
     } else {
       setSession(null);
     }
-  }, [user]);
+    return () => { current = false; };
+  }, [user?.id]);
 
-  // Only initialize data once when user becomes available
-  useEffect(() => {
-    if (user && !authLoading && !dataInitialized) {
-      console.log('🔄 Initializing data for user:', user.id);
-      setIsLoading(true);
-      setDataInitialized(true);
-      
-      Promise.all([
-        fetchCustomers(),
-        fetchResellers(),
-        fetchCreditLogs()
-      ]).finally(() => {
-        setIsLoading(false);
-      });
-    } else if (!user && !authLoading) {
-      console.log('👤 No user, clearing data and reset initialization');
-      setCustomers([]);
-      setResellers([]);
-      setCreditLogs([]);
-      setDataInitialized(false);
-    }
-  }, [user, authLoading, dataInitialized, fetchCustomers, fetchResellers, fetchCreditLogs]);
-
-  const refreshData = async () => {
-    if (!user || authLoading) {
-      console.warn('⚠️ Cannot refresh data: no user available or auth loading');
-      return;
-    }
-    
-    console.log('🔄 Refreshing all data');
-    setIsLoading(true);
-    await Promise.all([fetchCustomers(), fetchResellers(), fetchCreditLogs()]);
-    setIsLoading(false);
-  };
+  const refreshData = useCallback(async () => {
+    await Promise.allSettled([fetchCustomers(), fetchResellers(), fetchCreditLogs()]);
+  }, [fetchCustomers, fetchResellers, fetchCreditLogs]);
 
   // Credit management hooks
   const { addCredits, removeCredits } = useCredits(resellers, setResellers, refreshData);
@@ -122,6 +94,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     resellers,
     creditLogs,
     isLoading,
+    dataErrors,
     fetchCustomers,
     addCustomer,
     cancelCustomer,

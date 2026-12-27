@@ -19,6 +19,9 @@ export interface Customer {
   connectionDetails: any[];
   startDate: string;
   expirationDate: string;
+  expiresAt?: string;
+  expiryCheckedAt?: string;
+  expirySyncError?: string;
   status: string;
   isDeactivated: boolean;
   provider: string;
@@ -35,6 +38,8 @@ export interface Customer {
   connection_list?: any[];
   total_connections?: number;
   sendSetupEmail?: boolean;
+  managedPlaylist?: string;
+  managedLocalArea?: string;
 }
 
 export interface CreditLog {
@@ -69,6 +74,7 @@ export interface AppContextType {
   resellers: Reseller[];
   creditLogs: CreditLog[];
   isLoading: boolean;
+  dataErrors?: string[];
   fetchCustomers: () => Promise<void>;
   addCustomer: (customerData: Omit<Customer, 'id' | 'createdAt'>) => Promise<boolean>;
   cancelCustomer: (customerId: string) => Promise<boolean>;

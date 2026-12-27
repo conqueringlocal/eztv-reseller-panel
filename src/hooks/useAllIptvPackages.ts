@@ -1,100 +1,29 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { readRequest } from '@/lib/readRequest';
 
-export interface IptvPackage {
-  id: string;
-  name: string;
-  description?: string;
-}
-
-interface PackageResponse {
-  success: boolean;
-  packages: IptvPackage[];
-  source?: string;
-  provider?: string;
-  debugInfo?: any;
-}
-
-interface AllPackagesState {
-  packages: IptvPackage[];
-  packageMap: Map<string, string>; // packageId -> packageName
-  isLoading: boolean;
-  error: string | null;
-}
+export interface IptvPackage { id: string; name: string; description?: string }
+interface PackageResponse { success: boolean; packages: IptvPackage[] }
+const empty: IptvPackage[] = [];
 
 export function useAllIptvPackages() {
-  const [state, setState] = useState<AllPackagesState>({
-    packages: [],
-    packageMap: new Map(),
-    isLoading: true,
-    error: null,
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: ['iptv-package-names', user?.id, user?.provider],
+    enabled: !!user?.id,
+    queryFn: ({ signal }) => readRequest(async () => {
+      const { data, error } = await supabase.functions.invoke<PackageResponse>('get-iptv-packages', { body: { providerOverride: 'trex' } });
+      if (error || !data?.success || !Array.isArray(data.packages)) throw new Error('Package names could not be loaded.');
+      return data.packages;
+    }, signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
-
-  const fetchAllPackages = useCallback(async () => {
-    setState(prev => ({ ...prev, isLoading: true, error: null }));
-    
-    try {
-      // Fetch packages for both major providers
-      const providers = ['trex']; // Trex-only mode
-      const allPackages: IptvPackage[] = [];
-      const packageMap = new Map<string, string>();
-      
-      for (const provider of providers) {
-        try {
-          const { data, error } = await supabase.functions.invoke('get-iptv-packages', {
-            body: { providerOverride: provider }
-          });
-
-          if (error) {
-            console.error(`Error fetching ${provider} packages:`, error);
-            continue;
-          }
-
-          if (data?.success && Array.isArray(data.packages)) {
-            // Add packages to the combined list
-            allPackages.push(...data.packages);
-            
-            // Build package lookup map
-            data.packages.forEach((pkg: IptvPackage) => {
-              packageMap.set(pkg.id, pkg.name);
-            });
-          }
-        } catch (providerError) {
-          console.error(`Failed to fetch packages for ${provider}:`, providerError);
-          // Continue with other providers
-        }
-      }
-
-      setState({
-        packages: allPackages,
-        packageMap,
-        isLoading: false,
-        error: null,
-      });
-    } catch (error: any) {
-      console.error('Error fetching packages for all providers:', error);
-      setState(prev => ({
-        ...prev,
-        isLoading: false,
-        error: error.message || 'Failed to fetch packages',
-      }));
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAllPackages();
-  }, [fetchAllPackages]);
-
-  const getPackageName = useCallback((packageId: string): string => {
-    return state.packageMap.get(packageId) || `Package: ${packageId}`;
-  }, [state.packageMap]);
-
-  return {
-    packages: state.packages,
-    packageMap: state.packageMap,
-    getPackageName,
-    isLoading: state.isLoading,
-    error: state.error,
-    refetch: fetchAllPackages,
-  };
+  const packages = query.data ?? empty;
+  const packageMap = useMemo(() => new Map(packages.map(p => [p.id, p.name])), [packages]);
+  const getPackageName = useCallback((id: string) => packageMap.get(id) || `Package: ${id}`, [packageMap]);
+  return { packages, packageMap, getPackageName, isLoading: !!user?.id && query.isPending, error: query.isError ? 'Package names could not be loaded.' : null, refetch: query.refetch };
 }

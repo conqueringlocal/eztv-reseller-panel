@@ -46,7 +46,7 @@ export function formatDateSafely(dateString: string | null | undefined): string 
   if (!dateString) return 'Not set';
   
   try {
-    const date = new Date(dateString);
+    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(dateString) ? dateString+'T12:00:00' : dateString);
     if (isNaN(date.getTime())) {
       return 'Invalid date';
     }
@@ -74,4 +74,12 @@ export function getDaysUntilExpirationSafely(expirationDate: string | null | und
   } catch (error) {
     return null;
   }
+}
+
+// Date-only legacy values are calendar dates, never UTC-midnight instants.
+export function formatExpiration(dateString: string | null | undefined): string {
+ if(!dateString)return 'Not verified';
+ if(/^\d{4}-\d{2}-\d{2}$/.test(dateString))return formatDateSafely(dateString);
+ const date=new Date(dateString);
+ return Number.isNaN(date.getTime())?'Not verified':date.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 }

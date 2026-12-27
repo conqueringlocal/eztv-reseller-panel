@@ -1,3 +1,4 @@
+import {formatExpiration} from '@/lib/utils';
 
 import React, { useState } from 'react';
 import {
@@ -22,6 +23,7 @@ import { RenewSingleConnectionDialog } from './RenewSingleConnectionDialog';
 import { EditConnectionCredentialsDialog } from './credentials/EditConnectionCredentialsDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { CustomerSetupEmail } from './CustomerSetupEmail';
+import { ManagedPlayerCredentials } from './credentials/ManagedPlayerCredentials';
 
 interface CustomerCredentialsDialogProps {
   customer: any;
@@ -70,11 +72,11 @@ export function CustomerCredentialsDialog({ customer, onClose }: CustomerCredent
         (conn: any) => conn.connection_number === connectionNumber
       );
       if (connection?.expiration_date) {
-        return connection.expiration_date;
+        return connection.expires_at || connection.expiration_date;
       }
     }
     // Fall back to top-level expiration date
-    return customer.expiration_date || customer.expirationDate || '';
+    return customer.expires_at || customer.expiresAt || customer.expiration_date || customer.expirationDate || '';
   };
 
   const handleRenewConnection = (connectionNumber: number) => {
@@ -170,21 +172,10 @@ export function CustomerCredentialsDialog({ customer, onClose }: CustomerCredent
                         )}
                       </CardTitle>
                       <p className="text-sm text-muted-foreground">
-                        Expires: {new Date(getConnectionExpirationDate(credential.connection_number)).toLocaleDateString()}
+                        Expires: {formatExpiration(getConnectionExpirationDate(credential.connection_number))}
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      {isAdmin && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditConnection(credential)}
-                          className="shrink-0"
-                        >
-                          <Pencil className="h-4 w-4 mr-2" />
-                          Edit
-                        </Button>
-                      )}
                       <Button
                         variant="outline"
                         size="sm"
@@ -198,6 +189,18 @@ export function CustomerCredentialsDialog({ customer, onClose }: CustomerCredent
                   </div>
                 </CardHeader>
                 <CardContent>
+                  <ManagedPlayerCredentials customerId={customer.id} connectionNumber={credential.connection_number}>
+                      {isAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditConnection(credential)}
+                          className="shrink-0"
+                        >
+                          <Pencil className="h-4 w-4 mr-2" />
+                          Edit
+                        </Button>
+                      )}
                   <div className="grid gap-4">
                     {/* Username */}
                     <div className="space-y-2">
@@ -282,6 +285,7 @@ export function CustomerCredentialsDialog({ customer, onClose }: CustomerCredent
                       </div>
                     )}
                   </div>
+                  </ManagedPlayerCredentials>
                 </CardContent>
               </Card>
             ))

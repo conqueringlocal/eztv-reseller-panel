@@ -20,6 +20,7 @@ export function customerCreationFailure(result?: CreationResult | null): string 
   if (result?.code === 'creation_paused') return 'Customer creation is temporarily paused. Contact support about an existing attempt.';
   if (result?.code === 'provider_configuration') return 'Trex connection settings are missing. Please contact support.';
   if (result?.code === 'invalid_request') return 'Please check the customer details, package, duration, and connection count.';
+  if (result?.code === 'playlist_unavailable') return 'The selected playlist is unavailable. No account was purchased; choose another playlist or contact support.';
   if (result?.code === 'guard_unavailable' || result?.code === 'creation_unavailable') {
     return 'Customer creation is unavailable. No provider request was sent. Please contact support.';
   }

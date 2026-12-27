@@ -3,17 +3,18 @@ import {Link} from 'react-router-dom';
 import {MessageSquare} from 'lucide-react';
 import {useAuth} from '@/contexts/AuthContext';
 import {supabase} from '@/integrations/supabase/client';
+import {readRequest} from '@/lib/readRequest';
 
 export function SupportBanner(){
  const {user}=useAuth();
  const {data}=useQuery({
   queryKey:['helpdesk',user?.id,'attention'],
   enabled:!!user,
-  queryFn:async()=>{
+  queryFn:({signal})=>readRequest(async()=>{
    const {data,error}=await supabase.functions.invoke('reseller-helpdesk',{body:{action:'attention'}});
    if(error)throw error;
    return data as {queue:number;mine:number};
-  },
+  },signal),
   staleTime:60000,
   refetchInterval:120000,
   refetchIntervalInBackground:false,

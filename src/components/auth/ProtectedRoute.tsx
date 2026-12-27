@@ -3,6 +3,7 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/contexts/auth/types';
+import { AuthLoadingScreen } from './AuthLoadingScreen';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -13,7 +14,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children, 
   allowedRoles = []
 }) => {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, user, authError } = useAuth();
   const location = useLocation();
   
   console.log('🛡️ ProtectedRoute: Auth state -', {
@@ -24,14 +25,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     allowedRoles
   });
   
-  if (isLoading) {
+  if (isLoading || authError) {
     console.log('⏳ ProtectedRoute: Auth still loading, showing spinner');
     // Show loading state while checking authentication
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-eztv-600"></div>
-      </div>
-    );
+    return <AuthLoadingScreen error={authError} />;
   }
   
   if (!isAuthenticated) {

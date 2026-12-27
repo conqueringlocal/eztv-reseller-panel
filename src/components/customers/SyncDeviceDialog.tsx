@@ -36,8 +36,8 @@ export function SyncDeviceDialog({ customer, open, onOpenChange, onSuccess }: Sy
         body: { customerId: customer.id }
       });
 
-      if (error) {
-        throw error;
+      if (error || !data?.success) {
+        throw error || new Error(data?.error || 'Expiration could not be verified');
       }
 
       const syncResult: SyncResult = {
@@ -48,7 +48,7 @@ export function SyncDeviceDialog({ customer, open, onOpenChange, onSuccess }: Sy
       };
 
       setResult(syncResult);
-      toast.success('Device info synced successfully');
+      toast.success('Expiration verified with Trex');
       onSuccess?.();
     } catch (error: any) {
       console.error('Sync error:', error);
@@ -102,7 +102,7 @@ export function SyncDeviceDialog({ customer, open, onOpenChange, onSuccess }: Sy
             Sync Device Info
           </DialogTitle>
           <DialogDescription>
-            Sync expiration date and URL from the IPTV panel for {getCustomerDisplayName(customer)}
+            Refresh the verified Trex expiration for {getCustomerDisplayName(customer)}. This also runs automatically every 15 minutes.
           </DialogDescription>
         </DialogHeader>
 

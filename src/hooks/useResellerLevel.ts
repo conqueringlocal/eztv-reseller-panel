@@ -1,97 +1,33 @@
-
-import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { readRequest } from '@/lib/readRequest';
 
-interface ResellerHierarchy {
-  id: string;
-  name: string;
-  level: number;
-}
+interface ResellerHierarchy { id: string; name: string; level: number }
 
 export function useResellerLevel() {
   const { user } = useAuth();
-  const [canPurchaseCredits, setCanPurchaseCredits] = useState<boolean>(false);
-  const [resellerPath, setResellerPath] = useState<ResellerHierarchy[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const loadingRef = useRef(false);
-
-  useEffect(() => {
-    const checkResellerLevel = async () => {
-      if (!user || loadingRef.current) {
-        if (!user) {
-          setCanPurchaseCredits(false);
-          setIsLoading(false);
-        }
-        return;
-      }
-
-      loadingRef.current = true;
-
-      // Admin users can always purchase credits
-      if (user.role === 'admin') {
-        setCanPurchaseCredits(true);
-        setResellerPath([]);
-        setIsLoading(false);
-        return;
-      }
-
-      if (user.role !== 'reseller') {
-        setCanPurchaseCredits(false);
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        console.log('Checking reseller level for user:', user.id);
-        
-        // Check if reseller can purchase credits
-        const { data: canPurchase, error: purchaseError } = await supabase
-          .rpc('can_purchase_credits', { reseller_id: user.id });
-
-        if (purchaseError) {
-          console.error('Error checking credit purchase eligibility:', purchaseError);
-          setError('Failed to check credit purchase eligibility');
-          setCanPurchaseCredits(false);
-        } else {
-          console.log('Can purchase credits:', canPurchase);
-          setCanPurchaseCredits(canPurchase || false);
-        }
-
-        // Get reseller hierarchy path
-        const { data: pathData, error: pathError } = await supabase
-          .rpc('get_reseller_path', { reseller_id: user.id });
-
-        if (pathError) {
-          console.error('Error getting reseller path:', pathError);
-          setError('Failed to get reseller hierarchy');
-          setResellerPath([]);
-        } else {
-          console.log('Reseller path:', pathData);
-          setResellerPath(pathData || []);
-        }
-
-        setError(null);
-      } catch (error) {
-        console.error('Error in reseller level check:', error);
-        setError('An unexpected error occurred');
-        setCanPurchaseCredits(false);
-        setResellerPath([]);
-      } finally {
-        setIsLoading(false);
-        loadingRef.current = false;
-      }
-    };
-
-    checkResellerLevel();
-  }, [user?.id]);
-
+  const query = useQuery({
+    queryKey: ['reseller-access', user?.id, user?.role],
+    enabled: !!user?.id && user.role === 'reseller',
+    queryFn: ({ signal }) => readRequest(async requestSignal => {
+      const [purchase, hierarchy] = await Promise.all([
+        supabase.rpc('can_purchase_credits', { reseller_id: user.id }).abortSignal(requestSignal),
+        supabase.rpc('get_reseller_path', { reseller_id: user.id }).abortSignal(requestSignal),
+      ]);
+      if (purchase.error || hierarchy.error) throw new Error('Credit purchase eligibility could not be loaded. Please reload to try again.');
+      return { allowed: purchase.data === true, path: (hierarchy.data ?? []) as ResellerHierarchy[] };
+    }, signal),
+    staleTime: 60_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+  const resellerPath = user?.role === 'reseller' ? query.data?.path ?? [] : [];
   return {
-    canPurchaseCredits,
+    canPurchaseCredits: user?.role === 'admin' || (user?.role === 'reseller' && !query.isError && query.data?.allowed === true),
     resellerPath,
-    isLoading,
-    error,
-    resellerLevel: resellerPath.length > 0 ? resellerPath[resellerPath.length - 1].level : null
+    isLoading: !!user && user.role === 'reseller' && query.isPending,
+    error: query.isError ? 'Credit purchase eligibility could not be loaded. Please reload to try again.' : null,
+    resellerLevel: resellerPath.length ? resellerPath[resellerPath.length - 1].level : null,
   };
 }

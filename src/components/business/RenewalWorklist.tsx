@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RenewCustomerForm } from '@/components/customers/RenewCustomerForm';
 import { reminderText, type RenewalItem } from '@/lib/business';
 import { toast } from 'sonner';
+import { readRequest } from '@/lib/readRequest';
 
 type Window = '7' | '30' | 'expired' | 'review';
 export function RenewalWorklist() {
@@ -24,7 +25,7 @@ export function RenewalWorklist() {
   const [copyFallback, setCopyFallback] = useState('');
   const admin = user?.role === 'admin';
   const query = useQuery({ queryKey: ['renewal-worklist', user?.id], enabled: !!user?.id,
-    queryFn: async () => { const { data, error } = await supabase.rpc('get_renewal_worklist'); if (error) throw error; return data as unknown as RenewalItem[]; },
+    queryFn: ({ signal }) => readRequest(async requestSignal => { const { data, error } = await supabase.rpc('get_renewal_worklist').abortSignal(requestSignal); if (error) throw error; return data as unknown as RenewalItem[]; }, signal),
     refetchInterval: 60_000,
   });
   const all = query.data || [];
